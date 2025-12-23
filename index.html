@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>For People – Calculadora Importación V5 PRO</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f5f7fb;
+  padding: 20px;
+}
+h1 {
+  color: #0a48c9;
+  text-align: center;
+}
+.box {
+  background: #fff;
+  padding: 15px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+input {
+  padding: 6px;
+  margin: 3px;
+  width: 120px;
+}
+button {
+  background: #0a48c9;
+  color: #fff;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+th, td {
+  border: 1px solid #ccc;
+  padding: 6px;
+  text-align: center;
+}
+th {
+  background: #0a48c9;
+  color: #fff;
+}
+small { color:#666; }
+</style>
+</head>
+
+<body>
+
+<h1>FOR PEOPLE – IMPORTACIÓN FORMAL V5 PRO</h1>
+
+<div class="box">
+<b>Parámetros generales</b><br>
+TC USD → ARS: <input id="tc" type="number" value="1600">
+IIBB %: <input id="iibb" type="number" value="3">
+Gastos locales USD: <input id="gastos" type="number" value="0">
+</div>
+
+<div class="box">
+<b>Producto</b><br>
+Nombre <input id="nombre">
+NCM <input id="ncm">
+Arancel % <input id="arancel" type="number">
+FOB USD <input id="fob" type="number">
+Cantidad <input id="cant" type="number">
+Flete USD <input id="flete" type="number">
+Seguro USD <input id="seguro" type="number">
+<br><br>
+<button onclick="agregar()">Agregar producto</button>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Producto</th>
+<th>NCM</th>
+<th>Total USD</th>
+<th>Unit USD</th>
+<th>Unit ARS</th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+
+<div class="box" id="desglose"></div>
+
+<button onclick="exportar()">Exportar Excel</button>
+
+<script>
+let productos = [];
+
+function agregar() {
+  const p = {
+    nombre: nombre.value,
+    ncm: ncm.value,
+    arancel: Number(arancel.value),
+    fob: Number(fob.value),
+    cant: Number(cant.value),
+    flete: Number(flete.value),
+    seguro: Number(seguro.value) || (Number(fob.value)*Number(cant.value)*0.01)
+  };
+  productos.push(p);
+  render();
+}
+
+function calcular(p) {
+  const tc = Number(tcEl.value);
+  const iibbP = Number(iibb.value)/100;
+  const gastos = Number(gastosEl.value);
+
+  const fobTotal = p.fob * p.cant;
+  const cif = fobTotal + p.flete + p.seguro;
+  const derechos = cif * (p.arancel/100);
+  const tasa = cif * 0.03;
+  const baseIVA = cif + derechos + tasa;
+  const iva = baseIVA * 0.21;
+  const ivaAdic = baseIVA * 0.105;
+  const ganancias = baseIVA * 0.06;
+  const iibb = baseIVA * iibbP;
+
+  const total = cif + derechos + tasa + iva + ivaAdic + ganancias + iibb + gastos;
+
+  return {
+    total,
+    unitUSD: total / p.cant,
+    unitARS: (total / p.cant) * tc,
+    cif, derechos, tasa, iva, ivaAdic, ganancias, iibb
+  };
+}
+
+function render() {
+  tabla.innerHTML = "";
+  desglose.innerHTML = "";
+
+  productos.forEach(p => {
+    const c = calcular(p);
+    tabla.innerHTML += `
+      <tr>
+        <td>${p.nombre}</td>
+        <td>${p.ncm}</td>
+        <td>${c.total.toFixed(2)}</td>
+        <td>${c.unitUSD.toFixed(2)}</td>
+        <td>${c.unitARS.toFixed(0)}</td>
+      </tr>
+    `;
+    desglose.innerHTML += `
+      <small>
+      <b>${p.nombre}</b><br>
+      CIF: ${c.cif.toFixed(2)}<br>
+      Derechos: ${c.derechos.toFixed(2)}<br>
+      Tasa 3%: ${c.tasa.toFixed(2)}<br>
+      IVA: ${c.iva.toFixed(2)}<br>
+      IVA Adic: ${c.ivaAdic.toFixed(2)}<br>
+      Ganancias: ${c.ganancias.toFixed(2)}<br>
+      IIBB: ${c.iibb.toFixed(2)}<br><br>
+      </small>
+    `;
+  });
+}
+
+function exportar() {
+  let csv = "Producto,NCM,Total USD,Unit USD,Unit ARS\n";
+  productos.forEach(p => {
+    const c = calcular(p);
+    csv += `${p.nombre},${p.ncm},${c.total.toFixed(2)},${c.unitUSD.toFixed(2)},${c.unitARS.toFixed(0)}\n`;
+  });
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "for_people_importacion_v5.csv";
+  a.click();
+}
+
+const tcEl = document.getElementById("tc");
+const gastosEl = document.getElementById("gastos");
+</script>
+
+</body>
+</html>
